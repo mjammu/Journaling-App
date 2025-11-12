@@ -68,9 +68,12 @@ export default function Sidebar({
                 key={entry.id}
                 className={`relative group px-6 py-4 cursor-pointer transition-colors border-l-4 ${
                   selectedId === entry.id
-                    ? 'bg-white border-gray-900'
-                    : 'border-transparent hover:bg-gray-100'
+                    ? 'bg-white'
+                    : 'hover:bg-gray-100'
                 }`}
+                style={{
+                  borderLeftColor: entry.color || (selectedId === entry.id ? '#111827' : 'transparent')
+                }}
                 onClick={() => onSelect(entry.id)}
               >
                 <div className="flex justify-between items-start mb-1">
