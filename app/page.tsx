@@ -3,20 +3,33 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Sidebar from '@/components/Sidebar';
 import MarkdownEditor from '@/components/MarkdownEditor';
-import { JournalEntry } from '@/types/journal';
-import { getEntries, saveEntry, deleteEntry, generateId } from '@/lib/storage';
+import { JournalEntry, Folder } from '@/types/journal';
+import {
+  getEntries,
+  saveEntry,
+  deleteEntry,
+  generateId,
+  getFolders,
+  saveFolder,
+  deleteFolder,
+  moveEntryToFolder
+} from '@/lib/storage';
 
 export default function Home() {
   const [entries, setEntries] = useState<JournalEntry[]>([]);
+  const [folders, setFolders] = useState<Folder[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
   const [currentEntry, setCurrentEntry] = useState<JournalEntry | null>(null);
   const [mounted, setMounted] = useState(false);
 
-  // Load entries on mount
+  // Load entries and folders on mount
   useEffect(() => {
     setMounted(true);
     const loadedEntries = getEntries();
+    const loadedFolders = getFolders();
     setEntries(loadedEntries);
+    setFolders(loadedFolders);
 
     // Auto-select the first entry if available
     if (loadedEntries.length > 0) {
@@ -104,6 +117,58 @@ export default function Home() {
     });
   }, []);
 
+  const handleAddFolder = useCallback((name: string, color: string) => {
+    const newFolder: Folder = {
+      id: generateId(),
+      name,
+      color,
+      createdAt: new Date().toISOString(),
+    };
+    saveFolder(newFolder);
+    setFolders((prev) => [...prev, newFolder]);
+  }, []);
+
+  const handleEditFolder = useCallback((id: string, name: string, color: string) => {
+    const folder = folders.find(f => f.id === id);
+    if (folder) {
+      const updatedFolder = { ...folder, name, color };
+      saveFolder(updatedFolder);
+      setFolders((prev) => prev.map(f => f.id === id ? updatedFolder : f));
+    }
+  }, [folders]);
+
+  const handleDeleteFolder = useCallback((id: string) => {
+    deleteFolder(id);
+    setFolders((prev) => prev.filter(f => f.id !== id));
+
+    // Update entries that were in this folder
+    const updatedEntries = entries.map(entry =>
+      entry.folderId === id ? { ...entry, folderId: undefined } : entry
+    );
+    setEntries(updatedEntries);
+
+    // If we were viewing this folder, switch to all entries
+    if (selectedFolderId === id) {
+      setSelectedFolderId(null);
+    }
+  }, [entries, selectedFolderId]);
+
+  const handleMoveEntry = useCallback((entryId: string, folderId: string | undefined) => {
+    moveEntryToFolder(entryId, folderId);
+    setEntries((prev) =>
+      prev.map(entry =>
+        entry.id === entryId
+          ? { ...entry, folderId, updatedAt: new Date().toISOString() }
+          : entry
+      )
+    );
+
+    // Also update current entry if it's the one being moved
+    if (currentEntry && currentEntry.id === entryId) {
+      setCurrentEntry((prev) => prev ? { ...prev, folderId } : null);
+    }
+  }, [currentEntry]);
+
   if (!mounted) {
     return null; // Prevent hydration mismatch
   }
@@ -112,10 +177,17 @@ export default function Home() {
     <div className="flex h-screen overflow-hidden">
       <Sidebar
         entries={entries}
+        folders={folders}
         selectedId={selectedId}
+        selectedFolderId={selectedFolderId}
         onSelect={handleSelectEntry}
+        onSelectFolder={setSelectedFolderId}
         onNew={handleNewEntry}
         onDelete={handleDeleteEntry}
+        onAddFolder={handleAddFolder}
+        onEditFolder={handleEditFolder}
+        onDeleteFolder={handleDeleteFolder}
+        onMoveEntry={handleMoveEntry}
       />
 
       <div className="flex-1 overflow-hidden">
