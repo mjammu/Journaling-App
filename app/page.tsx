@@ -104,6 +104,17 @@ export default function Home() {
     });
   }, []);
 
+  const handleColorChange = useCallback((color: string) => {
+    setCurrentEntry((prev) => {
+      if (!prev) return null;
+      return {
+        ...prev,
+        color,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+  }, []);
+
   if (!mounted) {
     return null; // Prevent hydration mismatch
   }
@@ -125,6 +136,8 @@ export default function Home() {
             onChange={handleContentChange}
             title={currentEntry.title}
             onTitleChange={handleTitleChange}
+            color={currentEntry.color}
+            onColorChange={handleColorChange}
           />
         ) : (
           <div className="h-full flex items-center justify-center bg-white">
